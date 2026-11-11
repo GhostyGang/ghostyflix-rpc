@@ -869,11 +869,18 @@ class GhostyFlixApp(ctk.CTk):
                     self.disconnect_button.grid_remove()
                     self.status_text.configure(text='Disconnected from Jellyfin.')
                 elif kind == 'playback':
-                    self._render_playback(
-                        event.get('media'), str(event.get('poster') or ''), event.get('preview_art')
-                    )
-                    if event.get('browser'):
-                        self._render_browser_activity(*event['browser'], server_name=str(event.get('server_name') or 'Jellyfin'))
+                    if event.get('browser') and event.get('media') is None:
+                        self._render_browser_activity(
+                            *event['browser'],
+                            server_name=str(event.get('server_name') or 'Jellyfin'),
+                            media=event.get('browser_media'),
+                            poster_url=str(event.get('browser_poster') or ''),
+                            preview_art=event.get('browser_preview_art'),
+                        )
+                    else:
+                        self._render_playback(
+                            event.get('media'), str(event.get('poster') or ''), event.get('preview_art')
+                        )
                 elif kind == 'poster_image':
                     image = event.get('image')
                     if event.get('url') == self._poster_url and image is not None:
@@ -953,17 +960,64 @@ class GhostyFlixApp(ctk.CTk):
         if poster_url and poster_url != self._loaded_poster_url:
             threading.Thread(target=self._download_preview_image, args=(poster_url,), daemon=True).start()
 
-    def _render_browser_activity(self, page: str, title: str, server_name: str) -> None:
+    def _render_browser_activity(
+        self,
+        page: str,
+        title: str,
+        item_id: str,
+        server_name: str = 'Jellyfin',
+        media: MediaSession | None = None,
+        poster_url: str = '',
+        preview_art: bytes | None = None,
+    ) -> None:
         labels = {
             'home': 'Home', 'movies': 'Movies', 'shows': 'Shows',
             'music': 'Music', 'search': 'Search', 'playlists': 'Playlists',
             'collections': 'Collections / box sets', 'details': 'Details',
         }
         page_label = labels.get(page, 'Jellyfin')
+        self._active_media = None
+        self.elapsed_label.configure(text='0:00')
+        self.duration_label.configure(text='0:00')
+        self.preview_progress.set(0)
         self.preview_heading.configure(text=f'BROWSING {server_name.upper()}'[:80])
+        if media:
+            display_title = media.title + (f' ({media.year})' if media.year else '')
+            self.preview_title.configure(text=f'Looking at {display_title}')
+            genres = ' · '.join(media.genres[:max(0, self.settings.genre_limit)])
+            self.preview_subtitle.configure(text=genres or media.subtitle or media.media_type)
+            self.preview_state.configure(text=f'JELLYFIN WEB · {page_label.upper()}'[:60])
+            self._poster_url = poster_url
+            needs_art_refresh = (
+                item_id != getattr(self, '_browser_preview_item_id', '')
+                or not self._poster_image
+            )
+            if preview_art and needs_art_refresh:
+                try:
+                    image = Image.open(io.BytesIO(preview_art)).convert('RGBA')
+                    self._poster_source = image
+                    self._loaded_poster_url = poster_url
+                    self._browser_preview_item_id = item_id
+                    self._set_preview_image(image)
+                except Exception:
+                    self.poster_label.configure(image=None, text='ARTWORK UNAVAILABLE')
+            elif poster_url and poster_url != self._loaded_poster_url:
+                self.poster_label.configure(image=None, text='LOADING ARTWORK…')
+                threading.Thread(
+                    target=self._download_preview_image,
+                    args=(poster_url,), daemon=True,
+                ).start()
+            elif not poster_url:
+                self.poster_label.configure(image=self._poster_placeholder_image, text='')
+            return
         self.preview_title.configure(text=f'Viewing {title}' if title else f'Browsing {page_label}')
         self.preview_subtitle.configure(text='This browsing activity is shared with Discord while playback is idle.')
         self.preview_state.configure(text=f'JELLYFIN WEB · {page_label.upper()}'[:60])
+        self._poster_url = ''
+        self._poster_source = None
+        self._loaded_poster_url = ''
+        self._browser_preview_item_id = ''
+        self.poster_label.configure(image=self._poster_placeholder_image, text='')
 
     def _make_placeholder_image(self, logo: Image.Image) -> ctk.CTkImage:
         width, height = 176, 234
