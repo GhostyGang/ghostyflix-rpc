@@ -14,20 +14,21 @@ The extension packages are separate downloads on the [latest GitHub release](htt
 
 ### Chrome, Brave, and Opera GX
 
-1. Open the browser extension manager: `chrome://extensions`, `brave://extensions`, or `opera://extensions`.
-2. Enable **Developer mode**.
-3. Choose **Load unpacked** and select the `Browser Activity Extension` folder.
-4. Open the extension’s options, enter your Jellyfin Web address, and grant access to that site.
-5. Refresh Jellyfin Web and keep its tab active.
+1. Download `GhostyFlix-Browser-Companion-0.3.0.zip` from the [latest release](https://github.com/GhostyGang/ghostyflix-rpc/releases/latest) and extract it to a folder.
+2. Open the browser extension manager: `chrome://extensions`, `brave://extensions`, or `opera://extensions`.
+3. Enable **Developer mode**.
+4. Choose **Load unpacked** and select the extracted folder.
+5. Open the extension’s options, enter your Jellyfin Web address, and grant access to that site.
+6. Refresh Jellyfin Web and keep its tab active.
 
 ### Firefox
 
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Run `browser-extension/package.ps1`, extract the generated `GhostyFlix-Browser-Companion-<version>-Firefox.zip`, and choose **Load Temporary Add-on** using the extracted folder’s `manifest.json`.
+1. Download `GhostyFlix-Browser-Companion-0.3.0-Firefox.zip` from the [latest release](https://github.com/GhostyGang/ghostyflix-rpc/releases/latest) and extract it.
+2. Open `about:debugging#/runtime/this-firefox` and choose **Load Temporary Add-on** using the extracted folder’s `manifest.json`.
 3. Open the extension’s options, enter your Jellyfin Web address, and grant access to that site.
 4. Refresh Jellyfin Web and keep its tab active.
 
-Firefox removes temporary add-ons when the browser closes. A persistent Firefox install requires Mozilla to sign the add-on. The generated Firefox package includes a Gecko add-on ID and Firefox-compatible background scripts.
+Firefox removes temporary add-ons when the browser closes. A persistent Firefox install requires Mozilla to sign the add-on. The release also includes an unsigned XPI for Mozilla signing workflows. The Firefox package includes a Gecko add-on ID and Firefox-compatible background scripts.
 
 The extension settings page shows whether GhostyFlix's local bridge is reachable. The companion follows Jellyfin's in-page route and rendered detail title, then sends an item ID to the app; GhostyFlix fetches the authoritative metadata and artwork through its existing Jellyfin login. A short heartbeat lease clears browsing activity if the tab closes or the companion stops reporting.
 

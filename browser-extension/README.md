@@ -14,7 +14,7 @@ The extension does not read browser history or contact a cloud service. The item
 
 ## Firefox
 
-The source manifest targets Chromium. To test in Firefox, run `browser-extension/package.ps1`, extract the generated `GhostyFlix-Browser-Companion-<version>-Firefox.zip`, then open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select the extracted folder’s `manifest.json`. Open the extension’s options and connect the Jellyfin Web address. A temporary add-on is removed when Firefox closes.
+The source manifest targets Chromium. To package Firefox files from a source checkout, run `browser-extension/package.ps1` and extract the generated `GhostyFlix-Browser-Companion-<version>-Firefox.zip`. Users of a release should download the prebuilt Firefox ZIP from GitHub Releases instead. Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select the extracted folder’s `manifest.json`. Open the extension’s options and connect the Jellyfin Web address. A temporary add-on is removed when Firefox closes.
 
 For a persistent Firefox install, the add-on must be signed by Mozilla. The Firefox package generated above includes an add-on ID and can be submitted to [addons.mozilla.org](https://addons.mozilla.org/developers/) for signing. A signed XPI can then be offered as an install link; Firefox will still ask the user to confirm.
 
