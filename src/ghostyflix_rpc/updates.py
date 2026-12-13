@@ -37,7 +37,7 @@ def find_release(repository: str) -> Release | None:
         raise ValueError('Enter a GitHub repository as owner/name.')
     response = requests.get(
         f'https://api.github.com/repos/{owner_repo}/releases/latest',
-        headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'GhostyFlixRPC/2.0'},
+        headers={'Accept': 'application/vnd.github+json', 'User-Agent': f'GhostyFlixRPC/{__version__}'},
         timeout=15,
     )
     if response.status_code == 404:
@@ -83,7 +83,7 @@ def open_release_page(repository: str) -> None:
 def download_release(release: Release, progress: Callable[[int], None] | None = None) -> Path:
     response = requests.get(
         release.executable_url,
-        headers={'User-Agent': 'GhostyFlixRPC/2.0'},
+        headers={'User-Agent': f'GhostyFlixRPC/{__version__}'},
         stream=True,
         timeout=(15, 60),
     )

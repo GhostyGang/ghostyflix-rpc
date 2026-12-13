@@ -65,15 +65,16 @@ class ActivityTextTests(unittest.TestCase):
 
         self.assertEqual(service._rpc.update.call_args.kwargs['name'], 'GhostyFlix')
 
-    def test_playback_badges_use_centered_black_marks_on_selected_color(self) -> None:
+    def test_playback_badges_snap_to_the_nearest_shipped_preset(self) -> None:
         playing = PlaybackService._badge_url(paused=False, color='#FF7628')
         paused = PlaybackService._badge_url(paused=True, color='#FF7628')
+        near_red = PlaybackService._badge_url(paused=False, color='#EE2200')
 
-        self.assertIn('/FF7628/000000.png', playing)
-        self.assertIn('text=%E2%96%B6&font=source-sans-pro', playing)
+        self.assertTrue(playing.endswith('/assets/badges/play-orange.png'))
+        self.assertTrue(paused.endswith('/assets/badges/pause-orange.png'))
+        self.assertTrue(near_red.endswith('/play-red.png'))
+        self.assertTrue(PlaybackService._badge_url(True, 'not-a-colour').endswith('pause-orange.png'))
         self.assertLessEqual(len(playing), 300)
-        self.assertIn('/FF7628/000000.png', paused)
-        self.assertIn('text=II&font=montserrat', paused)
 
 
 if __name__ == '__main__':

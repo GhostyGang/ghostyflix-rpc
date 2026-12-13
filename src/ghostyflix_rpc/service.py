@@ -16,7 +16,8 @@ from pypresence.exceptions import DiscordNotFound
 from pypresence.types import ActivityType
 from pypresence.utils import get_ipc_path
 
-from .artwork import ArtworkLookup, normalize_public_image, select_genres
+from .badges import badge_url
+from .artwork import ArtworkLookup, prepare_discord_artwork, select_genres
 from .browser_bridge import BrowserActivityBridge, normalized_origin, same_jellyfin_origin
 from .jellyfin import JellyfinClient, MediaSession
 from .settings import Settings
@@ -600,6 +601,7 @@ class PlaybackService:
             media.title if media else '', media.year if media else None,
             tuple(media.genres) if media else (), poster,
             self._settings.genre_limit, self._settings.show_server_name,
+            self._settings.fit_discord_artwork,
         )
         rpc_refresh_due = time.monotonic() - self._last_rpc_refresh >= 20
         if signature == self._browser_signature and self._rpc and not rpc_refresh_due:
@@ -625,7 +627,10 @@ class PlaybackService:
                 name=server_name[:128],
                 details=details[:128],
                 state=state[:128] if state else None,
-                large_image=(normalize_public_image(poster) if poster else '') or (
+                large_image=(
+                    prepare_discord_artwork(poster, self._settings.fit_discord_artwork)
+                    if poster else ''
+                ) or (
                     'https://raw.githubusercontent.com/GhostyGang/ghostyflix-rpc/main/assets/icon.png'
                 ),
                 large_text=(
@@ -658,7 +663,8 @@ class PlaybackService:
         refresh_progress = self._settings.show_progress_text and now_mono - self._last_update_time >= 60
         buttons = self._artwork.activity_links(media, self._settings)
         signature = (
-            media.item_id, media.paused, poster, self._settings.show_playback_badge,
+            media.item_id, media.paused, poster, self._settings.fit_discord_artwork,
+            self._settings.show_playback_badge,
             self._settings.badge_color, self._settings.show_progress_text,
             self._settings.show_server_name, self._settings.genre_limit,
             self._settings.show_jellyfin_logo, tuple((button['label'], button['url']) for button in buttons),
@@ -694,7 +700,10 @@ class PlaybackService:
                 name=(media.server_name if self._settings.show_server_name else 'Jellyfin')[:128],
                 details=details[:128],
                 state=state[:128] if state else None,
-                large_image=normalize_public_image(poster) or 'https://raw.githubusercontent.com/GhostyGang/ghostyflix-rpc/main/assets/icon.png',
+                large_image=(
+                    prepare_discord_artwork(poster, self._settings.fit_discord_artwork)
+                    or 'https://raw.githubusercontent.com/GhostyGang/ghostyflix-rpc/main/assets/icon.png'
+                ),
                 large_text=f'{media.title} · GhostyFlix RPC'[:128],
                 small_image=small_image,
                 small_text=small_text,
@@ -760,14 +769,7 @@ class PlaybackService:
 
     @staticmethod
     def _badge_url(paused: bool, color: str) -> str:
-        candidate = color.lstrip('#')
-        safe = candidate if len(candidate) == 6 and all(char in '0123456789abcdefABCDEF' for char in candidate) else 'FF7628'
-        symbol = 'II' if paused else '▶'
-        font = 'montserrat' if paused else 'source-sans-pro'
-        url = f'https://placehold.co/128x128/{safe}/000000.png?text={quote(symbol, safe="")}&font={font}'
-        if len(url) > 300:
-            raise ValueError('Playback badge URL exceeds Discord’s 300-character image limit.')
-        return url
+        return badge_url(paused, color)
 
     def _ensure_rpc(self) -> bool:
         if self._rpc:

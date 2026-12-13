@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.0 — 2026-12-13
+
+- Replace the older desktop interface with a redesigned PySide6 app, organized around Now Playing, Connect, Activity, Artwork, Libraries, and Settings.
+- Keep Jellyfin Quick Connect visible and copyable, preserve existing `%APPDATA%` preferences, and improve the in-app connection and playback preview.
+- Add a full-cover preview and an optional Discord image transform for portrait posters. The transform is off by default and discloses that wsrv.nl receives the source image URL.
+- Refresh the activity, artwork, and library controls while keeping the existing Jellyfin, Discord, OMDb, TMDB, MusicBrainz, and browser companion features.
+- Update release packaging, setup documentation, screenshots, and the SHA-256 verified updater workflow.
+- Keep browser companion 0.3.0 as a separate, early optional download; it is compatible with the new desktop app.
+
 ## 2.0.17 — 2026-12-12
 
 - Replace the tab strip with a compact sidebar and clear connection indicators for Jellyfin and Discord.

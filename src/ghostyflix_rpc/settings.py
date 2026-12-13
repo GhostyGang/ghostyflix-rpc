@@ -24,6 +24,7 @@ class Settings:
     jellyfin_user_id: str = ''
     jellyfin_token: str = ''
     poster_provider: str = 'Jellyfin'
+    fit_discord_artwork: bool = False
     tmdb_api_key: str = ''
     omdb_api_key: str = ''
     musicbrainz_artwork: bool = False
@@ -63,7 +64,7 @@ class Settings:
         section = parser['DEFAULT'] if parser.defaults() else {}
         raw: dict[str, Any] = {}
         bool_names = {
-            'musicbrainz_artwork', 'media_movies', 'media_shows', 'media_music',
+            'musicbrainz_artwork', 'fit_discord_artwork', 'media_movies', 'media_shows', 'media_music',
             'show_when_paused', 'show_progress_text', 'show_server_name',
             'show_imdb_button', 'show_trailer_button',
             'show_playback_badge', 'automatic_updates', 'show_jellyfin_logo',

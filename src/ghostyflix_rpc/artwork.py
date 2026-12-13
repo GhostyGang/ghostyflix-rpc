@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import ipaddress
 import re
 import threading
 import time
 from typing import Any
-from urllib.parse import quote, quote_plus, urljoin, urlparse, urlunparse
+from urllib.parse import parse_qsl, quote, quote_plus, urlencode, urljoin, urlparse, urlunparse
 
 import requests
 
@@ -20,7 +21,7 @@ class ArtworkLookup:
         self._last_musicbrainz_request = 0.0
         self.last_source = ''
         self.http = requests.Session()
-        self.http.headers.update({'User-Agent': 'GhostyFlixRPC/2.0 (https://github.com/GhostyGang/ghostyflix-rpc)'})
+        self.http.headers.update({'User-Agent': 'GhostyFlixRPC/4.0.0 (https://github.com/GhostyGang/ghostyflix-rpc)'})
 
     def activity_links(self, media: MediaSession, settings: Settings) -> list[dict[str, str]]:
         if media.media_type not in {'Movie', 'Episode'}:
@@ -261,3 +262,42 @@ def normalize_public_image(value: str) -> str:
     if parsed.scheme not in {'http', 'https'} or not parsed.netloc:
         return ''
     return urlunparse((parsed.scheme, parsed.netloc, parsed.path, '', parsed.query, ''))
+
+
+def prepare_discord_artwork(value: str, fit_full_cover: bool = False) -> str:
+    """Optionally pad poster art into a square for Discord's image tile.
+
+    The wsrv.nl transform is opt-in because that service receives the source
+    image URL. It is skipped for local/private hosts and likely credential URLs.
+    """
+    image_url = normalize_public_image(value)
+    if not image_url or not fit_full_cover:
+        return image_url
+
+    parsed = urlparse(image_url)
+    host = (parsed.hostname or '').rstrip('.').lower()
+    if not host or parsed.username or parsed.password:
+        return image_url
+    if host == 'localhost' or host.endswith(('.localhost', '.local', '.lan', '.internal', '.home')):
+        return image_url
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        return image_url
+
+    sensitive_markers = ('token', 'api_key', 'apikey', 'auth', 'secret', 'password', 'signature')
+    for name, _value in parse_qsl(parsed.query, keep_blank_values=True):
+        normalized_name = name.casefold().replace('-', '_')
+        if normalized_name == 'key' or any(marker in normalized_name for marker in sensitive_markers):
+            return image_url
+
+    transformed = 'https://wsrv.nl/?' + urlencode({
+        'url': image_url,
+        'w': 512,
+        'h': 512,
+        'fit': 'contain',
+        'cbg': '111318',
+    })
+    return transformed if len(transformed) <= 300 else image_url

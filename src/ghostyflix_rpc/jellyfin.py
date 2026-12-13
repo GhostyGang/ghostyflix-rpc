@@ -58,7 +58,7 @@ class JellyfinClient:
             'X-Emby-Authorization': authorization,
             'X-Emby-Token': token,
             'Accept': 'application/json',
-            'User-Agent': 'GhostyFlixRPC/2.0',
+            'User-Agent': 'GhostyFlixRPC/4.0.0',
         })
 
     @property
@@ -68,7 +68,7 @@ class JellyfinClient:
     def _authorization(self, token: str = '') -> str:
         value = (
             'MediaBrowser Client="GhostyFlix RPC", Device="Desktop", '
-            f'DeviceId="{self.device_id}", Version="2.0.0"'
+            f'DeviceId="{self.device_id}", Version="4.0.0"'
         )
         return f'{value}, Token="{token}"' if token else value
 

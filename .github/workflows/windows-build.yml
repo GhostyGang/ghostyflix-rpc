@@ -1,0 +1,47 @@
+name: Windows build (test artifact, no release)
+
+# Builds and tests the Windows app and uploads it as a downloadable artifact.
+# It never creates a GitHub release or tag. Publishing is a separate, deliberate step.
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install -e ".[gui,build,test]"
+
+      - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q tests
+
+      - name: Build executable
+        run: python -m PyInstaller --noconfirm main.spec
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          Copy-Item "dist/GhostyFlix RPC.exe" "dist/GhostyFlix.RPC.exe"
+          $hash = (Get-FileHash "dist/GhostyFlix.RPC.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content "dist/SHA256SUMS.txt" "$hash  GhostyFlix.RPC.exe" -Encoding ascii
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GhostyFlix-RPC-4.0-test-build
+          path: |
+            dist/GhostyFlix.RPC.exe
+            dist/SHA256SUMS.txt
+            LICENSE
+            ACKNOWLEDGEMENTS.md

@@ -1,4 +1,4 @@
-# PyInstaller recipe for the GhostyFlix RPC Windows desktop build.
+# PyInstaller recipe for the GhostyFlix RPC 4.0 Windows desktop build (PySide6).
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 a = Analysis(
@@ -6,22 +6,24 @@ a = Analysis(
     pathex=['src'],
     binaries=[],
     datas=[
+        ('assets/logo.png', 'assets'),
         ('assets/icon.png', 'assets'),
         ('assets/icon.ico', 'assets'),
-        ('assets/ghostyflix-hero.png', 'assets'),
-        ('assets/tmdb-approved-logo.png', 'assets'),
+        ('assets/badges', 'assets/badges'),
         ('LICENSE', '.'),
-        *collect_data_files('customtkinter'),
+        ('ACKNOWLEDGEMENTS.md', '.'),
         *collect_data_files('certifi'),
     ],
-    hiddenimports=[
-        *collect_submodules('pypresence'),
-        *collect_submodules('pystray'),
-    ],
+    hiddenimports=[*collect_submodules('pypresence')],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=[
+        'tkinter', 'customtkinter', 'pystray',
+        'PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets', 'PySide6.QtQml', 'PySide6.QtQuick',
+        'PySide6.Qt3DCore', 'PySide6.QtMultimedia', 'PySide6.QtCharts', 'PySide6.QtDataVisualization',
+        'PySide6.QtPdf', 'PySide6.QtSql', 'PySide6.QtTest', 'PySide6.QtBluetooth',
+    ],
     noarchive=False,
     optimize=1,
 )
@@ -37,14 +39,9 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
-    upx_exclude=[],
+    upx=False,
     runtime_tmpdir=None,
     console=False,
     disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
     icon=['assets/icon.ico'],
 )

@@ -13,7 +13,7 @@ class JellyfinQuickConnectTests(unittest.TestCase):
         self.assertEqual(
             client.http.headers['Authorization'],
             'MediaBrowser Client="GhostyFlix RPC", Device="Desktop", DeviceId="device-123", '
-            'Version="2.0.0", Token="api-token"',
+            'Version="4.0.0", Token="api-token"',
         )
         self.assertEqual(client.http.headers['X-Emby-Authorization'], client.http.headers['Authorization'])
         self.assertEqual(client.http.headers['X-Emby-Token'], 'api-token')
