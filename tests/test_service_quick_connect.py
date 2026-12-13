@@ -1,4 +1,3 @@
-import time
 import unittest
 from unittest.mock import patch
 
@@ -7,57 +6,74 @@ from ghostyflix_rpc.settings import Settings
 
 
 class PlaybackServiceQuickConnectTests(unittest.TestCase):
-    def test_quick_connect_returns_code_to_ui(self) -> None:
+    def test_quick_connect_returns_code_to_ui_without_blocking_service(self) -> None:
         service = PlaybackService(Settings())
         with patch('ghostyflix_rpc.service.JellyfinClient') as client_type:
             client_type.return_value.initiate_quick_connect.return_value = {
                 'Code': 'ABC123', 'Secret': 'secret-value'
             }
 
-            service._handle_command('quick', 'https://media.example.com')
+            service.connect_quick('https://media.example.com')
+            event = service.events.get(timeout=2)
+            self.assertEqual(event['type'], 'quick_code')
+            self.assertEqual(event['code'], 'ABC123')
+            name, payload = service.commands.get(timeout=2)
+            self.assertEqual(name, 'quick_cancel')
+            service._handle_command(name, payload)
+            name, payload = service.commands.get(timeout=2)
+            self.assertEqual(name, 'quick_started')
+            service._handle_command(name, payload)
 
-        event = service.events.get_nowait()
-        while event['type'] != 'quick_code':
-            event = service.events.get_nowait()
-        self.assertEqual(event['code'], 'ABC123')
         self.assertEqual(service._quick_secret, 'secret-value')
 
-    def test_quick_connect_failures_are_reported_as_visible_quick_errors(self) -> None:
+    def test_quick_connect_failures_are_reported_to_ui(self) -> None:
         service = PlaybackService(Settings())
         with patch('ghostyflix_rpc.service.JellyfinClient') as client_type:
             client_type.return_value.initiate_quick_connect.side_effect = RuntimeError('server rejected request')
-            service.start()
             service.connect_quick('https://media.example.com')
+            event = service.events.get(timeout=2)
+            self.assertEqual(event['type'], 'quick_error')
+            self.assertEqual(event['text'], 'server rejected request')
+            name, payload = service.commands.get(timeout=2)
+            self.assertEqual(name, 'quick_cancel')
+            service._handle_command(name, payload)
+            name, payload = service.commands.get(timeout=2)
+            self.assertEqual(name, 'quick_request_error')
+            service._handle_command(name, payload)
 
-            event = None
-            deadline = time.monotonic() + 2
-            while time.monotonic() < deadline:
-                try:
-                    event = service.events.get(timeout=0.1)
-                except Exception:
-                    continue
-                if event.get('type') == 'quick_error':
-                    break
 
-            service.close()
-
-        self.assertIsNotNone(event)
-        self.assertEqual(event['type'], 'quick_error')
-        self.assertEqual(event['text'], 'server rejected request')
-
-    def test_poll_error_keeps_issued_code_available_for_copy(self) -> None:
+    def test_poll_error_keeps_code_active_and_retries(self) -> None:
         service = PlaybackService(Settings())
         service._quick_secret = 'secret-value'
-        service._client = type('Client', (), {
-            'quick_connect_approved': lambda _self, _secret: (_ for _ in ()).throw(RuntimeError('poll failed'))
+        service._quick_client = type('Client', (), {
+            'base_url': 'https://media.example.com/',
+            'quick_connect_approved': lambda _self, _secret: (_ for _ in ()).throw(RuntimeError('poll failed')),
         })()
 
         service._poll_quick_connect()
+        name, payload = service.commands.get(timeout=2)
+        self.assertEqual(name, 'quick_poll_error')
+        service._handle_command(name, payload)
 
         event = service.events.get_nowait()
         self.assertEqual(event['type'], 'quick_error')
         self.assertTrue(event['preserve_code'])
         self.assertIn('poll failed', event['text'])
+        self.assertEqual(service._quick_secret, 'secret-value')
+        self.assertFalse(service._quick_poll_pending)
+
+    def test_stale_code_response_cannot_replace_the_current_attempt(self) -> None:
+        service = PlaybackService(Settings())
+        service._quick_generation = 2
+        service._handle_command('quick_started', {
+            'generation': 1,
+            'client': object(),
+            'secret': 'old-secret',
+            'code': 'OLD123',
+        })
+
+        self.assertEqual(service._quick_secret, '')
+        self.assertTrue(service.events.empty())
 
     def test_disconnect_clears_saved_credentials_and_notifies_ui(self) -> None:
         settings = Settings(

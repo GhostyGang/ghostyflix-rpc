@@ -1,6 +1,6 @@
 # GhostyFlix RPC Browser Companion
 
-The browser companion is optional. It reports the active Jellyfin Web area and, on a selected item's details page, its Jellyfin item ID. GhostyFlix uses the signed-in app connection to fetch that item's title, year, genres, and cover art, then can show **Looking at [title] ([year])** while playback is idle. Other sections show a concise browsing label. It does not read browsing history, and playback takes priority.
+The browser companion is optional and experimental. It reports the active Jellyfin Web area and, on an item's details page, its Jellyfin item ID. GhostyFlix uses the signed-in app connection to fetch the title, year, genres, and cover art, then can show **Looking at [title] ([year])** while playback is idle. Other sections show a short browsing label. It does not read browsing history, and playback takes priority.
 
 The extension sends the item ID only to GhostyFlix on the same computer through a loopback-only connection. Jellyfin credentials stay inside the desktop app and are never sent to the extension or Discord.
 
@@ -9,6 +9,8 @@ Supported areas: Home, Movies, Shows, Music, Search, Playlists, and Collections 
 ## Local install for testing
 
 Install the app first, connect the same Jellyfin server in GhostyFlix and in your browser, and keep Discord desktop running.
+
+The extension packages are separate downloads on the [latest GitHub release](https://github.com/GhostyGang/ghostyflix-rpc/releases/latest). The browser companion is still an early feature; page detection may vary with Jellyfin Web and browser updates.
 
 ### Chrome, Brave, and Opera GX
 
@@ -21,11 +23,13 @@ Install the app first, connect the same Jellyfin server in GhostyFlix and in you
 ### Firefox
 
 1. Open `about:debugging#/runtime/this-firefox`.
-2. Choose **Load Temporary Add-on** and select `manifest.json` in the `Browser Activity Extension` folder.
+2. Run `browser-extension/package.ps1`, extract the generated `GhostyFlix-Browser-Companion-<version>-Firefox.zip`, and choose **Load Temporary Add-on** using the extracted folder’s `manifest.json`.
 3. Open the extension’s options, enter your Jellyfin Web address, and grant access to that site.
 4. Refresh Jellyfin Web and keep its tab active.
 
-Firefox removes temporary add-ons when the browser closes. A persistent Firefox install requires Mozilla to sign the add-on. The manifest already includes a Gecko add-on ID and Firefox-compatible background scripts.
+Firefox removes temporary add-ons when the browser closes. A persistent Firefox install requires Mozilla to sign the add-on. The generated Firefox package includes a Gecko add-on ID and Firefox-compatible background scripts.
+
+The extension settings page shows whether GhostyFlix's local bridge is reachable. The companion follows Jellyfin's in-page route and rendered detail title, then sends an item ID to the app; GhostyFlix fetches the authoritative metadata and artwork through its existing Jellyfin login. A short heartbeat lease clears browsing activity if the tab closes or the companion stops reporting.
 
 ## Making install easier for the community
 

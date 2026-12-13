@@ -38,11 +38,23 @@ jobs:
         if: ${{ !contains(github.ref_name, '-browser-test.') }}
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           Copy-Item -LiteralPath "dist/GhostyFlix RPC.exe" -Destination "dist/GhostyFlix.RPC.exe"
           Copy-Item -LiteralPath "LICENSE" -Destination "dist/LICENSE.txt"
-          $exeHash = (Get-FileHash -LiteralPath "dist/GhostyFlix.RPC.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-          $licenseHash = (Get-FileHash -LiteralPath "dist/LICENSE.txt" -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -LiteralPath "dist/SHA256SUMS.txt" -Value "$exeHash  GhostyFlix.RPC.exe`n$licenseHash  LICENSE.txt" -Encoding ascii
+          $manifest = Get-Content -Raw -LiteralPath "browser-extension/manifest.json" | ConvertFrom-Json
+          & "browser-extension/package.ps1" -Destination "dist/browser-companion"
+          $assets = @(
+            "dist/GhostyFlix.RPC.exe",
+            "dist/LICENSE.txt",
+            "dist/browser-companion/GhostyFlix-Browser-Companion-$($manifest.version).zip",
+            "dist/browser-companion/GhostyFlix-Browser-Companion-$($manifest.version)-Firefox.zip",
+            "dist/browser-companion/GhostyFlix-Browser-Companion-$($manifest.version)-unsigned.xpi"
+          )
+          $lines = foreach ($asset in $assets) {
+            $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $([IO.Path]::GetFileName($asset))"
+          }
+          Set-Content -LiteralPath "dist/SHA256SUMS.txt" -Value $lines -Encoding ascii
 
       - name: Prepare browser companion test assets
         if: ${{ contains(github.ref_name, '-browser-test.') }}
@@ -93,8 +105,17 @@ jobs:
             $title = "GhostyFlix RPC 3.0 Test — Browser Companion"
             $notes = "docs/BROWSER_COMPANION_TEST_RELEASE.md"
           } else {
-            $assets = @("dist/GhostyFlix.RPC.exe", "dist/LICENSE.txt", "dist/SHA256SUMS.txt")
-            $title = $env:GITHUB_REF_NAME
+            $manifest = Get-Content -Raw -LiteralPath "browser-extension/manifest.json" | ConvertFrom-Json
+            $assets = @(
+              "dist/GhostyFlix.RPC.exe",
+              "dist/LICENSE.txt",
+              "dist/browser-companion/GhostyFlix-Browser-Companion-$($manifest.version).zip",
+              "dist/browser-companion/GhostyFlix-Browser-Companion-$($manifest.version)-Firefox.zip",
+              "dist/browser-companion/GhostyFlix-Browser-Companion-$($manifest.version)-unsigned.xpi",
+              "dist/SHA256SUMS.txt"
+            )
+            $title = "GhostyFlix RPC $env:GITHUB_REF_NAME"
+            $notes = "docs/RELEASE_NOTES_2.0.17.md"
           }
 
           gh release view $env:GITHUB_REF_NAME *> $null
@@ -107,5 +128,5 @@ jobs:
           } elseif ($isBrowserTest) {
             gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title $title --notes-file $notes --prerelease --latest=false
           } else {
-            gh release create $env:GITHUB_REF_NAME @assets --verify-tag --generate-notes
+            gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title $title --notes-file $notes
           }

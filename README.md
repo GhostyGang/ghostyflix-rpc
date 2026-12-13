@@ -1,108 +1,88 @@
 <p align="center">
-  <img src="assets/ghostyflix-hero.png" alt="GhostyFlix RPC — Jellyfin Rich Presence" width="100%">
+  <img src="assets/icon.png" alt="GhostyFlix RPC logo" width="112">
 </p>
 
 <h1 align="center">GhostyFlix RPC</h1>
 
-<p align="center"><strong>Your Jellyfin. Your Discord. One clean little link.</strong></p>
-
-<p align="center">A Windows companion that turns Jellyfin playback into a polished Discord Rich Presence.</p>
+<p align="center"><strong>Jellyfin playback on your Discord profile.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/GhostyGang/ghostyflix-rpc/releases/latest"><img alt="Latest stable release" src="https://img.shields.io/github/v/release/GhostyGang/ghostyflix-rpc?label=stable%20release&color=ff7628"></a>
-  <a href="https://github.com/GhostyGang/ghostyflix-rpc/actions/workflows/windows-release.yml"><img alt="Windows build" src="https://github.com/GhostyGang/ghostyflix-rpc/actions/workflows/windows-release.yml/badge.svg"></a>
+  <a href="https://github.com/GhostyGang/ghostyflix-rpc/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/GhostyGang/ghostyflix-rpc?color=ff7628"></a>
+  <a href="https://github.com/GhostyGang/ghostyflix-rpc/actions/workflows/windows-release.yml"><img alt="Windows release build" src="https://github.com/GhostyGang/ghostyflix-rpc/actions/workflows/windows-release.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-17191E.svg"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/GhostyGang/ghostyflix-rpc/releases/latest">Download</a> ·
-  <a href="https://github.com/GhostyGang/ghostyflix-rpc/releases/tag/v2.0.16-browser-test.3">Optional 3.0 Test build</a> ·
-  <a href="docs/USER_GUIDE.md">Setup guide</a> ·
-  <a href="CHANGELOG.md">Release notes</a> ·
-  <a href="docs/BROWSER_COMPANION.md">Browser companion</a>
-</p>
+GhostyFlix is a Windows desktop app that reads playback from your Jellyfin account and publishes a Rich Presence through Discord's local desktop connection. Your Jellyfin token and artwork keys stay on your PC.
 
-GhostyFlix connects to your Jellyfin account, watches for playback, and shares the title, artwork, and progress through Discord’s desktop client. Your Jellyfin connection and preferences stay on your computer.
+[Download](https://github.com/GhostyGang/ghostyflix-rpc/releases/latest) · [Quick setup](docs/USER_GUIDE.md) · [Browser companion](docs/BROWSER_COMPANION.md) · [Changelog](CHANGELOG.md)
 
-## The good stuff
+## Screenshots
 
-- Sign in with Jellyfin Quick Connect or an API key.
-- Share movies, episodes, and music with poster art and playback progress.
-- Show movie year, genres, paused state, elapsed time, and time remaining.
-- Add compact IMDb and trailer buttons to movie and episode activities.
-- Choose Jellyfin, TMDB, or OMDb for posters; use MusicBrainz and Cover Art Archive for album art.
-- Filter which Jellyfin libraries and media types can appear.
-- Preview the activity inside the app, tune the orange play/pause badge, and keep GhostyFlix in the system tray.
-- Update from public GitHub stable releases without replacing the app by hand.
+The example title below is sample data. GhostyFlix does not send preview data to Discord unless it comes from Jellyfin playback.
 
-Discord controls the exact card layout. GhostyFlix supplies the activity text, timing, images, and buttons.
+![GhostyFlix overview with a sample activity preview](docs/screenshots/overview.png)
 
-### Example activity
+![Jellyfin Quick Connect screen](docs/screenshots/connection.png)
 
-```text
-Watching Jellyfin
-The Last Star (2025)
-2025 · Sci-Fi
-01:21 ━━━━━━━━━━━ 02:08
-Paused · 64% watched · 47 min left
-```
+## What it does
 
-The artwork and progress bar are rendered by Discord; the exact layout can vary by client and screen size.
+- Connects to Jellyfin with Quick Connect or an API key.
+- Shares movies, episodes, and music with artwork, timestamps, playback state, and progress.
+- Shows year, genre, percent watched, time remaining, and optional IMDb or trailer buttons.
+- Lets you choose Jellyfin, TMDB, or OMDb poster art, and MusicBrainz/Cover Art Archive album art.
+- Previews the activity in the app and lets you filter media types and libraries.
+- Connects to the classic Discord desktop client and Discord Phoenix over local Rich Presence IPC.
+- Checks GitHub Releases for verified in-app updates.
 
-## Get connected
+Discord controls the final activity card layout and who can see it. Activity sharing must be enabled in Discord's activity settings.
 
-1. Download and open the latest **stable** Windows build from [Releases](https://github.com/GhostyGang/ghostyflix-rpc/releases/latest).
-2. Enter your Jellyfin server’s base address, such as `http://192.168.1.20:8096` (leave off `/web`).
-3. Choose **Get a Quick Connect code**. On a signed-in Jellyfin device, open the user menu → **Quick Connect**, enter the code, and approve it.
-4. Leave GhostyFlix and Discord desktop running, then play something in Jellyfin.
+## Get started
 
-Quick Connect codes expire after five minutes. If your server does not offer Quick Connect, use the API key sign-in option. The [setup guide](docs/USER_GUIDE.md) has screenshots-free, step-by-step instructions and troubleshooting.
+1. Download and open the latest Windows build from [Releases](https://github.com/GhostyGang/ghostyflix-rpc/releases/latest).
+2. Enter your Jellyfin server address, such as `http://192.168.1.20:8096`. Leave off `/web`.
+3. Select **Get a Quick Connect code**.
+4. On a device already signed into Jellyfin, open the user menu, choose **Quick Connect**, enter the code, and approve it.
+5. Leave GhostyFlix and Discord desktop open, then play something in Jellyfin.
 
-## Optional browser companion — early test
+Quick Connect needs to be enabled on the server. If it is unavailable, create a key under Jellyfin **Dashboard → API Keys** and use the API key sign-in option. See the [full setup and troubleshooting guide](docs/USER_GUIDE.md).
 
-The browser companion can show **Browsing Home**, **Browsing Movies**, **Browsing Playlists**, and other Jellyfin sections when playback is idle. On an item's details page it can show **Looking at [title] ([year])**, its genre, and cover art from Jellyfin metadata. It supports Jellyfin's compact 32-character item IDs as well as hyphenated IDs. Collections may be labelled **Box Sets** in Jellyfin.
+## Optional browser companion
 
-> **Experimental:** this companion is an early preview. Jellyfin Web routes and browser extension rules can change, so some views or browser versions may not be detected consistently. Playback Rich Presence remains the primary feature.
+The extension can share which Jellyfin Web area is open and show selected movie or episode details while playback is idle. It is an **early, optional feature**; Jellyfin pages and browser extension rules can change, so detection may vary. Playback always takes priority.
 
-The extension supports Chrome, Brave, Opera GX, and Firefox. Local installation requires a few manual steps: Chromium browsers use **Load unpacked**; Firefox loads it temporarily unless Mozilla signs the add-on. A store listing is needed for direct install buttons. Read the [browser companion guide](docs/BROWSER_COMPANION.md) before installing.
+The companion is included as separate browser packages in the latest release. Install it manually and grant access only to your Jellyfin site. Chrome, Brave, and Opera use an unpacked extension; Firefox's package is unsigned and temporary unless Mozilla signs it. Read the [browser companion guide](docs/BROWSER_COMPANION.md) before installing.
 
-The companion only reads the Jellyfin site you approve, sends the selected item ID to GhostyFlix over a local connection, and does not read browser history. The Jellyfin token stays in the desktop app. Playback always takes priority.
+The extension reads only the Jellyfin site you approve. It sends an item ID to the desktop app over a local connection; the app looks up details using its existing Jellyfin login. It does not read browsing history, and the Jellyfin token never leaves GhostyFlix.
 
-For the optional preview, get the [3.0 Test pre-release](https://github.com/GhostyGang/ghostyflix-rpc/releases/tag/v2.0.16-browser-test.3) and follow its included setup sheet. This is a separate test build, not an in-app update. Close the stable app before opening the test build because both use the same local settings and Discord connection.
+## Artwork setup
 
-## Artwork keys
+Jellyfin artwork works without an extra key. TMDB and OMDb keys are optional. For OMDb, enter the key or a full API request URL, such as `https://www.omdbapi.com/?i=tt3896198&apikey=YOUR_KEY`. Album art from MusicBrainz and Cover Art Archive does not need a key.
 
-Jellyfin artwork works without an extra key. TMDB and OMDb keys are optional and saved locally.
+- [TMDB API settings](https://www.themoviedb.org/settings/api)
+- [OMDb API key page](https://www.omdbapi.com/apikey.aspx)
 
-- [Create a TMDB API key](https://www.themoviedb.org/settings/api)
-- [Get an OMDb API key](https://www.omdbapi.com/apikey.aspx)
+GhostyFlix includes TMDB's approved logo and attribution. This product uses the TMDB API but is not endorsed or certified by TMDB. See [TMDB attribution requirements](https://www.themoviedb.org/about/logos-attribution).
 
-For OMDb, enter the key itself or a complete request URL, such as `https://www.omdbapi.com/?i=tt3896198&apikey=YOUR_KEY`. MusicBrainz and Cover Art Archive artwork does not require an API key.
+## Updates and releases
 
-GhostyFlix includes TMDB’s approved logo and attribution in artwork settings. This product uses the TMDB API but is not endorsed or certified by TMDB. See [TMDB attribution requirements](https://www.themoviedb.org/about/logos-attribution).
-
-## Stable updates and test builds
-
-The in-app updater checks the latest full GitHub release, verifies the SHA-256 digest, then installs the stable Windows build. Browser companion test builds are published separately as **pre-releases** and are not offered by the normal updater. A pre-release can be installed manually without replacing the current stable release.
+The in-app updater checks stable GitHub Releases, verifies the Windows executable's SHA-256, and stages an update for restart. Optional browser companion packages are listed as separate assets and are never installed by the app updater.
 
 ## Privacy
 
-- Jellyfin address, sign-in token, and optional provider keys are stored in `%APPDATA%\GhostyFlix RPC\ghostyflix_rpc.ini`. This file is plain text; do not share it.
-- Playback is read from Jellyfin and sent to Discord’s local desktop client. Your Discord privacy settings decide who can see it.
-- Discord needs to reach the selected poster URL. If Jellyfin is only available on your home network, use an external artwork provider for images that Discord cannot load.
-- Logs may include connection details. Redact personal information before sharing them.
+- Settings are stored in `%APPDATA%\GhostyFlix RPC\ghostyflix_rpc.ini`. The file contains the Jellyfin address and saved session token; it is plain text.
+- Playback details go from Jellyfin to the local Discord desktop client. Discord's privacy settings determine visibility.
+- Logs can contain connection details. Redact them before sharing.
+- Discord must be able to reach the selected poster URL. Private network artwork may appear in the local preview but fail to load on Discord.
 
 ## Build from source
 
-Use Windows, Python 3.12 or newer, and [uv](https://docs.astral.sh/uv/):
+On Windows with Python 3.12 or newer:
 
 ```powershell
 uv sync --locked --extra gui --no-dev
 uv run pyinstaller --noconfirm main.spec
 ```
 
-The executable is written to `dist/GhostyFlix RPC.exe`. To run the app from source, use `uv run python -m ghostyflix_rpc`.
+Run the app from source with `uv run python -m ghostyflix_rpc`. The executable is written to `dist/GhostyFlix RPC.exe`.
 
-## Contributing
-
-Bug reports and focused improvements are welcome. Remove server addresses, usernames, tokens, Quick Connect codes, and API keys from logs and screenshots before posting. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports and focused contributions are welcome. Remove server addresses, usernames, tokens, Quick Connect codes, and API keys from logs or screenshots before posting. See [CONTRIBUTING.md](CONTRIBUTING.md).

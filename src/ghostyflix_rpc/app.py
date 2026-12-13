@@ -59,6 +59,32 @@ def configure_logging() -> None:
     logging.basicConfig(level=level, handlers=[handler], format='%(asctime)s %(levelname)s %(message)s')
 
 
+class _PageStack(ctk.CTkFrame):
+    """Small page container used by the sidebar navigation."""
+
+    def __init__(self, master: Any, **options: Any) -> None:
+        super().__init__(master, **options)
+        self._pages: dict[str, ctk.CTkFrame] = {}
+        self._current: str | None = None
+        self.grid_rowconfigure(0, weight=1)
+        self.grid_columnconfigure(0, weight=1)
+
+    def add(self, name: str) -> None:
+        page = ctk.CTkFrame(self, fg_color='transparent', corner_radius=0)
+        page.grid(row=0, column=0, sticky='nsew')
+        page.grid_remove()
+        self._pages[name] = page
+
+    def tab(self, name: str) -> ctk.CTkFrame:
+        return self._pages[name]
+
+    def set(self, name: str) -> None:
+        if self._current:
+            self._pages[self._current].grid_remove()
+        self._pages[name].grid()
+        self._current = name
+
+
 class GhostyFlixApp(ctk.CTk):
     def __init__(self) -> None:
         ctk.set_appearance_mode('dark')
@@ -97,8 +123,8 @@ class GhostyFlixApp(ctk.CTk):
 
     def _setup_window(self) -> None:
         self.title(f'{APP_NAME} · {__version__}')
-        self.geometry('1240x860')
-        self.minsize(1040, 720)
+        self.geometry('1380x900')
+        self.minsize(1160, 760)
         self.configure(fg_color=COLORS['background'])
         icon = resource_path('assets', 'icon.ico')
         if icon.exists():
@@ -109,86 +135,150 @@ class GhostyFlixApp(ctk.CTk):
 
     def _build_shell(self) -> None:
         shell = ctk.CTkFrame(self, fg_color='transparent')
-        shell.pack(fill='both', expand=True, padx=24, pady=(18, 18))
-        header = ctk.CTkFrame(
-            shell, fg_color=COLORS['panel'], border_width=1,
-            border_color=COLORS['edge'], corner_radius=24, height=138,
+        shell.pack(fill='both', expand=True, padx=16, pady=16)
+        sidebar = ctk.CTkFrame(
+            shell, width=222, fg_color=COLORS['panel'], border_width=1,
+            border_color=COLORS['edge'], corner_radius=20,
         )
-        header.pack(fill='x', pady=(0, 14))
-        header.pack_propagate(False)
-        hero_path = resource_path('assets', 'ghostyflix-hero.png')
-        if hero_path.exists():
-            try:
-                hero_source = Image.open(hero_path).convert('RGBA').resize((1240, 138), Image.Resampling.LANCZOS)
-                self._hero_image = ctk.CTkImage(light_image=hero_source, dark_image=hero_source, size=(1240, 138))
-                ctk.CTkLabel(header, image=self._hero_image, text='').place(x=0, y=0, relwidth=1, relheight=1)
-            except Exception:
-                logging.exception('Could not load the GhostyFlix header artwork.')
+        sidebar.pack(side='left', fill='y', padx=(0, 14))
+        sidebar.pack_propagate(False)
         logo_path = resource_path('assets', 'icon.png')
-        header_content = ctk.CTkFrame(header, fg_color='transparent')
-        header_content.pack(fill='both', expand=True, padx=18, pady=13)
         if logo_path.exists():
             try:
                 image = Image.open(logo_path).convert('RGBA')
-                self._logo_image = ctk.CTkImage(light_image=image, dark_image=image, size=(84, 84))
-                self._mini_logo_image = ctk.CTkImage(light_image=image, dark_image=image, size=(22, 22))
+                self._logo_image = ctk.CTkImage(light_image=image, dark_image=image, size=(62, 62))
+                self._mini_logo_image = ctk.CTkImage(light_image=image, dark_image=image, size=(20, 20))
                 self._poster_placeholder_image = self._make_placeholder_image(image)
             except Exception:
                 logging.exception('Could not load the GhostyFlix logo.')
+
+        brand = ctk.CTkFrame(sidebar, fg_color='transparent')
+        brand.pack(fill='x', padx=16, pady=(20, 24))
         if self._logo_image:
             logo_plate = ctk.CTkFrame(
-                header_content, width=102, height=102, fg_color='#15171B',
-                border_width=1, border_color='#493020', corner_radius=24,
+                brand, width=72, height=72, fg_color='#15171B',
+                border_width=1, border_color='#493020', corner_radius=20,
             )
-            logo_plate.pack(side='left', padx=(0, 20))
+            logo_plate.pack(anchor='w', pady=(0, 12))
             logo_plate.pack_propagate(False)
             ctk.CTkLabel(logo_plate, image=self._logo_image, text='').place(relx=0.5, rely=0.5, anchor='center')
-        title_area = ctk.CTkFrame(header_content, fg_color='transparent')
-        title_area.pack(side='left', fill='y', expand=True, anchor='w')
         ctk.CTkLabel(
-            title_area, text='GHOSTYFLIX RPC   /   JELLYFIN × DISCORD',
-            font=ctk.CTkFont(family='Segoe UI', size=10, weight='bold'), text_color=COLORS['orange'],
-        ).pack(anchor='w', pady=(7, 2))
-        ctk.CTkLabel(
-            title_area, text='Your screen, in the spotlight.',
-            font=ctk.CTkFont(family='Segoe UI', size=26, weight='bold'), text_color=COLORS['text'],
+            brand, text='GhostyFlix',
+            font=ctk.CTkFont(family='Segoe UI', size=21, weight='bold'), text_color=COLORS['text'],
         ).pack(anchor='w')
         ctk.CTkLabel(
-            title_area, text='A live, artful presence for every movie, episode, and album.',
-            font=ctk.CTkFont(family='Segoe UI', size=13), text_color=COLORS['muted'],
+            brand, text='Jellyfin  /  Discord',
+            font=ctk.CTkFont(family='Segoe UI', size=12), text_color=COLORS['muted'],
         ).pack(anchor='w', pady=(2, 0))
-        self.connection_pill = ctk.CTkLabel(
-            header_content, text='●  NOT CONNECTED', corner_radius=999,
-            fg_color='#111317', text_color=COLORS['muted'],
-            font=ctk.CTkFont(family='Segoe UI', size=11, weight='bold'), padx=14, pady=9,
-        )
-        self.connection_pill.pack(side='right', anchor='center', padx=(12, 2))
 
-        self.tabs = ctk.CTkTabview(
-            shell, fg_color=COLORS['panel'], segmented_button_fg_color=COLORS['panel_alt'],
-            segmented_button_selected_color='#B64D18',
-            segmented_button_selected_hover_color='#D45B1C',
-            segmented_button_unselected_color=COLORS['panel_alt'],
-            segmented_button_unselected_hover_color=COLORS['button_hover'],
-            text_color=COLORS['text'], corner_radius=20, border_width=1,
-            border_color=COLORS['edge'],
+        ctk.CTkLabel(
+            sidebar, text='WORKSPACE', text_color='#777B83', anchor='w',
+            font=ctk.CTkFont(family='Segoe UI', size=10, weight='bold'),
+        ).pack(fill='x', padx=18, pady=(0, 8))
+        self._nav_buttons: dict[str, ctk.CTkButton] = {}
+        nav_items = (
+            ('Now Playing', 'Overview'),
+            ('Connect', 'Connection'),
+            ('Artwork', 'Artwork & details'),
+            ('Settings', 'Preferences'),
+        )
+        for page, label in nav_items:
+            button = ctk.CTkButton(
+                sidebar, text=label, command=lambda selected=page: self._show_page(selected),
+                anchor='w', height=44, corner_radius=12,
+                fg_color='transparent', hover_color=COLORS['button_hover'],
+                text_color=COLORS['muted'], font=ctk.CTkFont(family='Segoe UI', size=13, weight='bold'),
+            )
+            button.pack(fill='x', padx=10, pady=3)
+            self._nav_buttons[page] = button
+
+        sidebar_bottom = ctk.CTkFrame(sidebar, fg_color='transparent')
+        sidebar_bottom.pack(side='bottom', fill='x', padx=14, pady=14)
+        ctk.CTkFrame(sidebar_bottom, height=1, fg_color=COLORS['edge']).pack(fill='x', pady=(0, 12))
+        ctk.CTkLabel(
+            sidebar_bottom, text='Jellyfin account', text_color=COLORS['muted'], anchor='w',
+            font=ctk.CTkFont(family='Segoe UI', size=11),
+        ).pack(fill='x')
+        self.connection_pill = ctk.CTkLabel(
+            sidebar_bottom, text='●  Not connected', corner_radius=10,
+            fg_color='#17191E', text_color=COLORS['muted'], anchor='w',
+            font=ctk.CTkFont(family='Segoe UI', size=11, weight='bold'), padx=10, pady=9,
+        )
+        self.connection_pill.pack(fill='x', pady=(6, 10))
+        ctk.CTkLabel(
+            sidebar_bottom, text='Discord Rich Presence', text_color=COLORS['muted'], anchor='w',
+            font=ctk.CTkFont(family='Segoe UI', size=11),
+        ).pack(fill='x')
+        self.discord_pill = ctk.CTkLabel(
+            sidebar_bottom, text='●  Waiting for Discord', corner_radius=10,
+            fg_color='#17191E', text_color=COLORS['muted'], anchor='w',
+            font=ctk.CTkFont(family='Segoe UI', size=11, weight='bold'), padx=10, pady=9,
+        )
+        self.discord_pill.pack(fill='x', pady=(6, 10))
+        ctk.CTkLabel(
+            sidebar_bottom, text=f'GhostyFlix RPC  ·  {__version__}', text_color='#777B83', anchor='w',
+            font=ctk.CTkFont(family='Segoe UI', size=10),
+        ).pack(fill='x')
+
+        workspace = ctk.CTkFrame(shell, fg_color='transparent')
+        workspace.pack(side='left', fill='both', expand=True)
+        topbar = ctk.CTkFrame(
+            workspace, fg_color=COLORS['panel'], border_width=1,
+            border_color=COLORS['edge'], corner_radius=16, height=78,
+        )
+        topbar.pack(fill='x', pady=(0, 12))
+        topbar.pack_propagate(False)
+        heading = ctk.CTkFrame(topbar, fg_color='transparent')
+        heading.pack(side='left', fill='y', padx=20, pady=12)
+        self.page_title = ctk.CTkLabel(
+            heading, text='Overview', text_color=COLORS['text'], anchor='w',
+            font=ctk.CTkFont(family='Segoe UI', size=20, weight='bold'),
+        )
+        self.page_title.pack(anchor='w')
+        self.page_subtitle = ctk.CTkLabel(
+            heading, text='Playback activity and the preview sent to Discord.',
+            text_color=COLORS['muted'], anchor='w', font=ctk.CTkFont(family='Segoe UI', size=11),
+        )
+        self.page_subtitle.pack(anchor='w', pady=(2, 0))
+        self._page_descriptions = {
+            'Now Playing': ('Overview', 'Playback activity and the preview sent to Discord.'),
+            'Connect': ('Connection', 'Link Jellyfin and choose which libraries to share.'),
+            'Artwork': ('Artwork & details', 'Choose poster sources and the information Discord displays.'),
+            'Settings': ('Preferences', 'Playback timing, updates, browser companion, and diagnostics.'),
+        }
+
+        self.tabs = _PageStack(
+            workspace, fg_color=COLORS['panel'], corner_radius=18,
+            border_width=1, border_color=COLORS['edge'],
         )
         self.tabs.pack(fill='both', expand=True)
-        self.tabs.add('Now Playing')
-        self.tabs.add('Connect')
-        self.tabs.add('Artwork')
-        self.tabs.add('Settings')
+        for page, _label in nav_items:
+            self.tabs.add(page)
         self._build_preview_tab()
         self._build_connection_tab()
         self._build_artwork_tab()
         self._build_preferences_tab()
-        footer = ctk.CTkFrame(shell, fg_color='transparent')
-        footer.pack(fill='x', pady=(12, 0))
-        status_panel = ctk.CTkFrame(footer, fg_color=COLORS['panel'], border_width=1, border_color=COLORS['edge'], corner_radius=12)
-        status_panel.pack(side='left', fill='x', expand=True, padx=(0, 14))
-        self.status_text = ctk.CTkLabel(status_panel, text='Ready when you are.', text_color=COLORS['muted'], anchor='w', font=ctk.CTkFont(family='Segoe UI', size=11))
-        self.status_text.pack(fill='x', padx=14, pady=8)
-        ctk.CTkLabel(footer, text=f'GHOSTYFLIX  ·  {__version__}', text_color=COLORS['muted'], font=ctk.CTkFont(family='Segoe UI', size=10, weight='bold')).pack(side='right')
+        footer = ctk.CTkFrame(workspace, fg_color='transparent', height=34)
+        footer.pack(fill='x', pady=(7, 0))
+        footer.pack_propagate(False)
+        self.status_text = ctk.CTkLabel(
+            footer, text='Ready when you are.', text_color=COLORS['muted'], anchor='w',
+            font=ctk.CTkFont(family='Segoe UI', size=11),
+        )
+        self.status_text.pack(side='left', fill='x', expand=True, padx=4)
+        self._show_page('Now Playing')
+
+    def _show_page(self, name: str) -> None:
+        self.tabs.set(name)
+        title, description = self._page_descriptions[name]
+        self.page_title.configure(text=title)
+        self.page_subtitle.configure(text=description)
+        for page, button in self._nav_buttons.items():
+            active = page == name
+            button.configure(
+                fg_color=COLORS['orange_soft'] if active else 'transparent',
+                text_color=COLORS['orange'] if active else COLORS['muted'],
+            )
 
     def _build_preview_tab(self) -> None:
         tab = self.tabs.tab('Now Playing')
@@ -197,8 +287,9 @@ class GhostyFlixApp(ctk.CTk):
         intro = ctk.CTkFrame(tab, fg_color='transparent')
         intro.grid(row=0, column=0, sticky='ew', padx=20, pady=(18, 7))
         ctk.CTkLabel(intro, text='LIVE PREVIEW', font=ctk.CTkFont(family='Segoe UI', size=10, weight='bold'), text_color=COLORS['orange']).pack(anchor='w', pady=(0, 3))
-        ctk.CTkLabel(intro, text='Now playing', font=ctk.CTkFont(family='Segoe UI', size=23, weight='bold'), text_color=COLORS['text']).pack(anchor='w')
-        ctk.CTkLabel(intro, text='A real-time preview of the activity GhostyFlix is preparing for Discord.', font=ctk.CTkFont(family='Segoe UI', size=12), text_color=COLORS['muted']).pack(anchor='w', pady=(3, 0))
+        ctk.CTkLabel(intro, text='Activity preview', font=ctk.CTkFont(family='Segoe UI', size=23, weight='bold'), text_color=COLORS['text']).pack(anchor='w')
+        ctk.CTkLabel(intro, text='This is the information GhostyFlix sends to Discord.', font=ctk.CTkFont(family='Segoe UI', size=12), text_color=COLORS['muted']).pack(anchor='w', pady=(3, 0))
+        self._button(intro, text='Connect Jellyfin', command=lambda: self._show_page('Connect'), primary=True, height=38).pack(side='right', padx=(10, 4))
         card = ctk.CTkFrame(tab, fg_color=COLORS['panel_alt'], border_width=1, border_color=COLORS['edge'], corner_radius=22)
         card.grid(row=1, column=0, sticky='nsew', padx=20, pady=12)
         card.grid_columnconfigure(1, weight=1)
@@ -254,7 +345,7 @@ class GhostyFlixApp(ctk.CTk):
         self.auth_picker.pack(anchor='w')
 
         self.quick_panel = ctk.CTkFrame(tab, fg_color=COLORS['panel_alt'], border_width=1, border_color=COLORS['edge'], corner_radius=18)
-        self.quick_panel.grid(row=3, column=0, sticky='nsew', padx=(18, 8), pady=(8, 12))
+        self.quick_panel.grid(row=3, column=0, columnspan=2, sticky='nsew', padx=18, pady=(8, 12))
         ctk.CTkLabel(self.quick_panel, text='01  /  QUICK CONNECT', text_color=COLORS['orange'], font=ctk.CTkFont(family='Segoe UI', size=11, weight='bold')).pack(anchor='w', padx=18, pady=(17, 5))
         ctk.CTkLabel(self.quick_panel, text='Link your account with a one-time code. Approve it in Jellyfin on a device where you are already signed in.', text_color=COLORS['muted'], wraplength=390, justify='left').pack(anchor='w', padx=18, pady=(0, 15))
         code_panel = ctk.CTkFrame(self.quick_panel, fg_color='#111317', border_width=1, border_color=COLORS['edge'], corner_radius=14)
@@ -273,7 +364,7 @@ class GhostyFlixApp(ctk.CTk):
         self.quick_instruction.pack(anchor='w', padx=18, pady=(0, 16))
 
         self.api_panel = ctk.CTkFrame(tab, fg_color=COLORS['panel_alt'], border_width=1, border_color=COLORS['edge'], corner_radius=18)
-        self.api_panel.grid(row=3, column=1, sticky='nsew', padx=(8, 18), pady=(8, 12))
+        self.api_panel.grid(row=3, column=0, columnspan=2, sticky='nsew', padx=18, pady=(8, 12))
         ctk.CTkLabel(self.api_panel, text='API KEY SIGN-IN', text_color=COLORS['orange'], font=ctk.CTkFont(family='Segoe UI', size=11, weight='bold')).pack(anchor='w', padx=16, pady=(15, 4))
         ctk.CTkLabel(self.api_panel, text='Use a Jellyfin API key if Quick Connect is unavailable on your server.', text_color=COLORS['muted'], wraplength=390, justify='left').pack(anchor='w', padx=16, pady=(0, 11))
         self.username_entry = self._entry(self.api_panel, 'Jellyfin username')
@@ -897,6 +988,16 @@ class GhostyFlixApp(ctk.CTk):
                         self.connection_pill.configure(text='●  Activity live', text_color=COLORS['green'])
                     elif self.settings.jellyfin_token:
                         self.connection_pill.configure(text=f'●  Connected · {self.settings.jellyfin_username or "Jellyfin"}', text_color=COLORS['green'])
+                elif kind == 'discord':
+                    if event.get('connected'):
+                        self.discord_pill.configure(text='●  Connected', text_color=COLORS['green'])
+                        self.status_text.configure(
+                            text='Discord is connected. Enable activity sharing in Discord’s activity settings if others cannot see it.'
+                        )
+                    else:
+                        self.discord_pill.configure(text='●  Not connected', text_color=COLORS['red'])
+                        if event.get('reason'):
+                            self.status_text.configure(text=str(event['reason'])[:160])
                 elif kind == 'update_check':
                     self._on_update_check(event)
                 elif kind == 'update_progress':

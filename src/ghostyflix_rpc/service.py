@@ -2,20 +2,56 @@ from __future__ import annotations
 
 import queue
 import logging
+import os
 import threading
 import time
 import uuid
 from typing import Any
 from urllib.parse import quote
+from unittest.mock import patch
 
 from pypresence import Presence
+from pypresence import baseclient as pypresence_baseclient
+from pypresence.exceptions import DiscordNotFound
 from pypresence.types import ActivityType
+from pypresence.utils import get_ipc_path
 
 from .artwork import ArtworkLookup, normalize_public_image, select_genres
-from .browser_bridge import BrowserActivityBridge, normalized_origin
+from .browser_bridge import BrowserActivityBridge, normalized_origin, same_jellyfin_origin
 from .jellyfin import JellyfinClient, MediaSession
 from .settings import Settings
 from . import DISCORD_APPLICATION_ID
+
+
+def _ipc_path_for_handshake(pipe: int | None) -> str | None:
+    if os.name == 'nt' and pipe is not None:
+        # Windows named-pipe paths do not behave like filesystem paths:
+        # os.path.exists/scandir can intermittently report a live Discord pipe
+        # as absent. Skip pypresence's probe and let the real pipe handshake
+        # determine whether this client is listening.
+        return rf'\\?\pipe\discord-ipc-{pipe}'
+    return get_ipc_path(pipe)
+
+
+def _candidate_discord_pipes() -> tuple[int | None, ...]:
+    if os.name != 'nt':
+        return (None,)
+    # Probe the actual endpoint. Filesystem-style checks on named pipes are
+    # unreliable, and failed attempts to absent pipe numbers return quickly.
+    return tuple(range(10))
+
+
+def _discord_connection_hint(error: Exception | None) -> str:
+    if isinstance(error, PermissionError):
+        return (
+            'Discord RPC access was denied. In Phoenix, enable User Settings → '
+            'Activity Sharing → Share my activity, then fully restart Discord and GhostyFlix.'
+        )
+    if isinstance(error, DiscordNotFound):
+        return 'Discord desktop was not found. Open Phoenix and keep it running while GhostyFlix is open.'
+    if error:
+        return f'Discord RPC could not connect ({type(error).__name__}). Check Activity Sharing in Phoenix, then restart both apps.'
+    return 'Open Discord desktop to publish your activity.'
 
 
 def format_clock(seconds: int) -> str:
@@ -44,13 +80,20 @@ class PlaybackService:
         self._rpc: Presence | None = None
         self._artwork = ArtworkLookup()
         self._quick_secret = ''
+        self._quick_client: JellyfinClient | None = None
         self._quick_deadline = 0.0
         self._last_quick_poll = 0.0
+        self._quick_generation = 0
+        self._quick_lock = threading.Lock()
+        self._quick_poll_pending = False
+        self._quick_poll_failures = 0
         self._last_playback: MediaSession | None = None
         self._last_published: tuple[Any, ...] | None = None
         self._last_position = 0
         self._last_update_time = 0.0
+        self._last_rpc_refresh = 0.0
         self._last_status = ''
+        self._discord_connected: bool | None = None
         self._library_cache: dict[str, tuple[str, ...]] = {}
         self._preview_art_cache: dict[str, bytes] = {}
         self._last_artwork_source = ''
@@ -60,6 +103,7 @@ class PlaybackService:
         self._browser_item_cache: dict[str, tuple[MediaSession, bytes | None]] = {}
         self._browser_lookup_pending: set[str] = set()
         self._browser_lookup_retry: dict[str, float] = {}
+        self._last_browser_observed_at = 0
         self._browser_bridge = BrowserActivityBridge(lambda payload: self.commands.put(('browser_activity', payload)))
 
     def start(self) -> None:
@@ -79,7 +123,19 @@ class PlaybackService:
             self._thread.join(timeout=2)
 
     def connect_quick(self, server: str) -> None:
-        self.commands.put(('quick', server))
+        with self._quick_lock:
+            self._quick_generation += 1
+            generation = self._quick_generation
+        # Start the network request immediately on its own worker. The playback
+        # poll may be waiting on Jellyfin and must not keep the UI stuck at
+        # "Requesting code" or hide the result behind the service queue.
+        self.commands.put(('quick_cancel', generation))
+        threading.Thread(
+            target=self._request_quick_connect,
+            args=(str(server).strip(), generation),
+            name='GhostyFlix Quick Connect request',
+            daemon=True,
+        ).start()
 
     def connect_api_key(self, server: str, username: str, api_key: str) -> None:
         self.commands.put(('api', (server, username, api_key)))
@@ -115,9 +171,13 @@ class PlaybackService:
                     self._emit('quick_error' if name == 'quick' else 'error', text=str(exc))
             now = time.monotonic()
             if self._quick_secret and now >= self._quick_deadline:
+                with self._quick_lock:
+                    self._quick_generation += 1
                 self._quick_secret = ''
+                self._quick_client = None
+                self._quick_poll_pending = False
                 self._emit('quick_error', text='This Quick Connect code expired. Request a new one to continue.')
-            elif self._quick_secret and now - self._last_quick_poll >= 2.0:
+            elif self._quick_secret and not self._quick_poll_pending and now - self._last_quick_poll >= 2.0:
                 self._poll_quick_connect()
             interval = max(1, self._settings.polling_rate)
             if self._client and self._user_id and now >= next_poll:
@@ -134,10 +194,22 @@ class PlaybackService:
             page = str(payload.get('page') or '')[:20]
             title = ' '.join(str(payload.get('title') or '').split())[:100]
             item_id = str(payload.get('item_id') or '').strip()
+            try:
+                observed_at = int(payload.get('observed_at') or 0)
+            except (TypeError, ValueError):
+                return
+            now_ms = int(time.time() * 1000)
+            if (
+                observed_at < now_ms - 30_000
+                or observed_at > now_ms + 5_000
+                or observed_at < self._last_browser_observed_at
+            ):
+                return
             server = normalized_origin(str(payload.get('server') or ''))
             configured = normalized_origin(self._settings.jellyfin_host)
-            if not server or server != configured:
+            if not server or not same_jellyfin_origin(server, configured):
                 return
+            self._last_browser_observed_at = observed_at
             if page == 'idle':
                 self._browser_activity = None
                 self._browser_signature = None
@@ -162,7 +234,7 @@ class PlaybackService:
             server = normalized_origin(str(payload.get('server') or ''))
             if (
                 not self._valid_item_id(item_id)
-                or server != normalized_origin(self._settings.jellyfin_host)
+                or not same_jellyfin_origin(server, self._settings.jellyfin_host)
                 or str(payload.get('user_id') or '') != self._user_id
             ):
                 self._browser_lookup_pending.discard(item_id)
@@ -182,19 +254,61 @@ class PlaybackService:
         if name == 'settings':
             self._settings = payload
             return
-        if name == 'quick':
-            server = str(payload).strip()
+        if name == 'quick_cancel':
+            if payload != self._quick_generation:
+                return
             self._quick_secret = ''
-            self._status('Contacting Jellyfin…')
-            self._client = JellyfinClient(server)
-            body = self._client.initiate_quick_connect()
-            self._quick_secret = str(body['Secret'])
+            self._quick_client = None
+            self._quick_poll_pending = False
+            self._quick_poll_failures = 0
+            return
+        if name == 'quick_started':
+            if payload['generation'] != self._quick_generation:
+                return
+            self._quick_client = payload['client']
+            self._quick_secret = payload['secret']
             self._quick_deadline = time.monotonic() + 300
             self._last_quick_poll = 0
-            self._status('Approve the code in Jellyfin to finish connecting.')
-            self._emit('quick_code', code=str(body['Code']))
+            self._quick_poll_failures = 0
+            self._status('Approve the code to finish connecting.')
+            return
+        if name == 'quick_request_error':
+            if payload['generation'] != self._quick_generation:
+                return
+            self._quick_secret = ''
+            self._quick_client = None
+            self._quick_poll_pending = False
+            return
+        if name == 'quick_poll_result':
+            if payload['generation'] != self._quick_generation:
+                return
+            self._quick_poll_pending = False
+            if payload['authenticated']:
+                self._quick_secret = ''
+                self._quick_client = None
+                self._complete_connection(
+                    payload['client'], payload['token'], payload['user_id'],
+                    payload['user_name'], payload['server'],
+                )
+            return
+        if name == 'quick_poll_error':
+            if payload['generation'] != self._quick_generation:
+                return
+            self._quick_poll_pending = False
+            self._quick_poll_failures += 1
+            if self._quick_poll_failures == 1 or self._quick_poll_failures % 10 == 0:
+                self._emit(
+                    'quick_error',
+                    text=f"Quick Connect could not be checked: {payload['text']} Retrying automatically; your code stays active.",
+                    preserve_code=True,
+                )
             return
         if name == 'api':
+            with self._quick_lock:
+                self._quick_generation += 1
+            self._quick_secret = ''
+            self._quick_client = None
+            self._quick_poll_pending = False
             server, username, key = payload
             self._status('Checking your Jellyfin sign-in…')
             client = JellyfinClient(server, key)
@@ -223,12 +337,17 @@ class PlaybackService:
             return
         if name == 'disconnect':
             self._client = None
+            with self._quick_lock:
+                self._quick_generation += 1
             self._quick_secret = ''
+            self._quick_client = None
+            self._quick_poll_pending = False
             self._last_playback = None
             self._last_published = None
             self._user_id = ''
             self._user_name = ''
             self._browser_activity = None
+            self._last_browser_observed_at = 0
             self._browser_item_cache.clear()
             self._browser_lookup_pending.clear()
             self._browser_lookup_retry.clear()
@@ -247,20 +366,72 @@ class PlaybackService:
                 raise RuntimeError('Connect to Jellyfin before loading libraries.')
             self._emit('libraries', items=self._client.list_libraries(self._user_id))
 
-    def _poll_quick_connect(self) -> None:
-        self._last_quick_poll = time.monotonic()
+    def _request_quick_connect(self, server: str, generation: int) -> None:
         try:
-            if self._client and self._client.quick_connect_approved(self._quick_secret):
-                token, user_id, user_name = self._client.exchange_quick_connect(self._quick_secret)
-                self._quick_secret = ''
-                self._complete_connection(self._client, token, user_id, user_name, self._client.base_url.rstrip('/'))
+            client = JellyfinClient(server)
+            body = client.initiate_quick_connect()
+            with self._quick_lock:
+                if generation != self._quick_generation:
+                    return
+                self._emit('quick_code', code=str(body['Code']))
+            self.commands.put((
+                'quick_started',
+                {
+                    'generation': generation,
+                    'client': client,
+                    'secret': str(body['Secret']),
+                    'code': str(body['Code']),
+                },
+            ))
         except Exception as exc:
-            self._quick_secret = ''
-            self._emit(
-                'quick_error',
-                text=f'Could not check Quick Connect approval: {exc}',
-                preserve_code=True,
-            )
+            with self._quick_lock:
+                if generation != self._quick_generation:
+                    return
+                self._emit('quick_error', text=str(exc))
+            self.commands.put((
+                'quick_request_error',
+                {'generation': generation, 'text': str(exc)},
+            ))
+
+    def _poll_quick_connect(self) -> None:
+        client = self._quick_client
+        secret = self._quick_secret
+        generation = self._quick_generation
+        if not client or not secret or self._quick_poll_pending:
+            return
+        self._quick_poll_pending = True
+        self._last_quick_poll = time.monotonic()
+        server = client.base_url.rstrip('/')
+        threading.Thread(
+            target=self._check_quick_connect,
+            args=(client, secret, generation, server),
+            name='GhostyFlix Quick Connect approval check',
+            daemon=True,
+        ).start()
+
+    def _check_quick_connect(
+        self,
+        client: JellyfinClient,
+        secret: str,
+        generation: int,
+        server: str,
+    ) -> None:
+        try:
+            authenticated = client.quick_connect_approved(secret)
+            if authenticated:
+                token, user_id, user_name = client.exchange_quick_connect(secret)
+                result = {
+                    'generation': generation, 'authenticated': True, 'client': client,
+                    'token': token, 'user_id': user_id, 'user_name': user_name, 'server': server,
+                }
+            else:
+                result = {'generation': generation, 'authenticated': False}
+            self.commands.put(('quick_poll_result', result))
+        except Exception as exc:
+            self.commands.put((
+                'quick_poll_error',
+                {'generation': generation, 'text': str(exc)},
+            ))
 
     def _complete_connection(self, client: JellyfinClient, token: str, user_id: str, name: str, server: str) -> None:
         settings = self._settings
@@ -273,6 +444,7 @@ class PlaybackService:
         self._client = client
         self._user_id = user_id
         self._user_name = name
+        self._last_browser_observed_at = 0
         self._library_cache.clear()
         self._preview_art_cache.clear()
         self._browser_item_cache.clear()
@@ -429,7 +601,8 @@ class PlaybackService:
             tuple(media.genres) if media else (), poster,
             self._settings.genre_limit, self._settings.show_server_name,
         )
-        if signature == self._browser_signature and self._rpc:
+        rpc_refresh_due = time.monotonic() - self._last_rpc_refresh >= 20
+        if signature == self._browser_signature and self._rpc and not rpc_refresh_due:
             return True
         if not self._ensure_rpc():
             return True
@@ -461,6 +634,7 @@ class PlaybackService:
                 )[:128],
             )
             self._browser_signature = signature
+            self._last_rpc_refresh = time.monotonic()
             self._last_published = None
             self._emit('presence', active=True)
         except Exception as exc:
@@ -489,7 +663,11 @@ class PlaybackService:
             self._settings.show_server_name, self._settings.genre_limit,
             self._settings.show_jellyfin_logo, tuple((button['label'], button['url']) for button in buttons),
         )
-        if not (playback_changed or state_changed or sought or refresh_progress or signature != self._last_published):
+        rpc_refresh_due = now_mono - self._last_rpc_refresh >= 20
+        if not (
+            playback_changed or state_changed or sought or refresh_progress
+            or signature != self._last_published or rpc_refresh_due
+        ):
             self._last_playback = media
             return
         details, state, activity_type = self._activity_text(media)
@@ -543,6 +721,7 @@ class PlaybackService:
                 badge_published = False
             self._last_position = media.position_seconds
             self._last_update_time = now_mono
+            self._last_rpc_refresh = now_mono
             self._last_published = signature
             self._last_playback = media
             if badge_published:
@@ -593,18 +772,46 @@ class PlaybackService:
     def _ensure_rpc(self) -> bool:
         if self._rpc:
             return True
-        try:
-            self._rpc = Presence(DISCORD_APPLICATION_ID)
-            self._rpc.connect()
-            self._emit('discord', connected=True)
-            return True
-        except Exception as exc:
-            self._rpc = None
-            logging.warning('Discord RPC connection failed: %s', str(exc)[:300])
-            if time.monotonic() - self._last_update_time > 10:
-                self._status(f'Open Discord desktop to publish your activity ({type(exc).__name__}).')
-                self._last_update_time = time.monotonic()
-            return False
+        last_error: Exception | None = None
+        for pipe in _candidate_discord_pipes():
+            candidate: Presence | None = None
+            try:
+                candidate = Presence(
+                    DISCORD_APPLICATION_ID,
+                    pipe=pipe,
+                    connection_timeout=5,
+                    response_timeout=3,
+                )
+                # pypresence probes Windows named pipes with open(path), which
+                # can be denied by newer Discord clients even though the RPC
+                # handshake itself is allowed. Let the real IPC handshake
+                # decide whether an existing pipe is usable.
+                with patch.object(pypresence_baseclient, 'get_ipc_path', _ipc_path_for_handshake):
+                    candidate.connect()
+                self._rpc = candidate
+                if self._discord_connected is not True:
+                    self._discord_connected = True
+                    self._emit('discord', connected=True)
+                logging.info('Discord RPC handshake established on pipe %s.', pipe)
+                return True
+            except Exception as exc:
+                if last_error is None or not isinstance(exc, DiscordNotFound):
+                    last_error = exc
+                if candidate:
+                    try:
+                        candidate.close()
+                    except Exception:
+                        pass
+
+        self._rpc = None
+        logging.warning('Discord RPC connection failed: %s', str(last_error)[:300])
+        if self._discord_connected is not False:
+            self._discord_connected = False
+            self._emit('discord', connected=False, reason=_discord_connection_hint(last_error))
+        if time.monotonic() - self._last_update_time > 10:
+            self._status(_discord_connection_hint(last_error))
+            self._last_update_time = time.monotonic()
+        return False
 
     def _clear_presence(self) -> None:
         if self._rpc:
@@ -617,6 +824,9 @@ class PlaybackService:
 
     def _close_rpc(self) -> None:
         rpc, self._rpc = self._rpc, None
+        self._last_published = None
+        self._browser_signature = None
+        self._last_rpc_refresh = 0.0
         if rpc:
             try:
                 rpc.clear()

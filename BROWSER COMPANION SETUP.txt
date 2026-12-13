@@ -19,14 +19,15 @@ CHROME, BRAVE, OR OPERA GX
 3. Choose Load unpacked and select the “Browser Activity Extension” folder beside this guide.
 4. Open the extension’s Details, then Extension options.
 5. Enter the Jellyfin Web address you open in that browser and choose “Connect this Jellyfin site.” Approve the site permission.
-6. Refresh the Jellyfin tab and keep it active.
+6. Check the status line beneath the connect button. It should say GhostyFlix RPC is open on this PC.
+7. Refresh the Jellyfin tab and keep it active.
 
 FIREFOX
 1. Open about:debugging#/runtime/this-firefox.
-2. Choose “Load Temporary Add-on.”
-3. Select manifest.json inside the “Browser Activity Extension” folder beside this guide.
+2. Run browser-extension/package.ps1 and extract the generated Firefox ZIP package.
+3. Choose “Load Temporary Add-on” and select manifest.json inside the extracted folder.
 4. Open the extension’s options, enter your Jellyfin Web address, and approve the site permission.
-5. Refresh Jellyfin Web and keep its tab active.
+5. Check the status line to confirm GhostyFlix is open, then refresh Jellyfin Web and keep its tab active.
 
 Firefox removes temporary add-ons when it closes. A persistent Firefox install requires Mozilla signing. GhostyFlix does not silently install browser extensions: browsers require the person installing them to approve the requested permissions.
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.17 — 2026-12-12
+
+- Replace the tab strip with a compact sidebar and clear connection indicators for Jellyfin and Discord.
+- Correct Windows named-pipe detection so GhostyFlix can connect to both classic Discord and Phoenix.
+- Keep Quick Connect requests responsive while playback checks run.
+- Include browser companion 0.3.0 as an optional release download for Chromium and Firefox.
+- Add new app screenshots and refresh setup and project documentation.
+
 ## 3.0 Test .3 — details-page activity
 
 - Add early Jellyfin Web browsing activity for Home, Movies, Shows, Music, Search, Playlists, and Collections/Box Sets.

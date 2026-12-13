@@ -56,6 +56,11 @@ button:hover { transform: translateY(-1px); filter: brightness(1.07); box-shadow
 button:active { transform: translateY(0); }
 button b { font-size: 18px; line-height: 1; }
 #status { min-height: 18px; margin-top: 11px; color: #ffb783; font-size: 11px; line-height: 1.5; }
+.app-connection { display: flex; align-items: center; gap: 9px; margin-top: 5px; color: #95949a; font-size: 10px; line-height: 1.5; }
+.connection-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #77777c; }
+.app-connection[data-connected="true"] { color: #b8d7bd; }
+.app-connection[data-connected="true"] .connection-dot { background: #80cf93; box-shadow: 0 0 10px #80cf9380; }
+.app-connection[data-connected="false"] .connection-dot { background: #ed805a; }
 .footer { display: flex; align-items: flex-start; gap: 12px; margin: 17px 3px 0; color: #95949a; font-size: 10px; line-height: 1.6; }
 .footer p { margin: 0; }
 .footer strong { color: #d8d3ce; font-weight: 750; }

@@ -6,7 +6,7 @@ Start with the quick setup below. The later sections explain artwork, preference
 
 - Windows for the published executable.
 - A Jellyfin server reachable from the computer running GhostyFlix.
-- Discord desktop open on that same computer. Browser and mobile Discord do not provide the local Rich Presence connection used by the app.
+- Discord desktop open on that same computer. GhostyFlix uses the local Rich Presence connection supported by both the classic client and Phoenix.
 - Activity sharing enabled in Discord's privacy settings.
 
 ## Quick setup
@@ -35,7 +35,7 @@ Connect to Jellyfin, then use **Choose libraries** to set a blacklist or whiteli
 
 ## Artwork and activity
 
-Open **Artwork & Activity** to choose what appears in Discord.
+Open **Artwork & details** to choose what appears in Discord.
 
 ### Movie and show posters
 
@@ -66,15 +66,15 @@ Jellyfin album artwork is the default. Turn on **Prefer MusicBrainz album artwor
 - Use the GhostyFlix mark as the small Discord activity image when the playback badge is hidden.
 - In **Settings → Discord Activity Links**, choose whether movie and episode cards include compact IMDb and trailer buttons. IMDb uses the ID from Jellyfin or OMDb. A direct trailer uses TMDB when its ID and API key are available; otherwise the button opens a YouTube trailer search.
 
-The **Now Playing** tab previews the current title, artwork, playback status, progress, and remaining time locally in GhostyFlix.
+The **Overview** page previews the current title, artwork, playback status, progress, and remaining time locally in GhostyFlix.
 
 ### Optional browser companion · early test
 
 The companion can report Jellyfin Web sections such as Movies, Playlists, and Collections/Box Sets while playback is idle. It is **experimental**: Jellyfin routes and browser policies change, so some pages or browser versions may not be detected reliably. Playback activity remains the primary feature.
 
-In **Settings → Optional Browser Companion**, choose **Setup guide** for browser-specific steps or **Extension folder** to open the files. Chrome, Brave, and Opera GX use **Load unpacked** for local testing. Firefox uses **Load Temporary Add-on**; it removes the add-on when Firefox closes. Mozilla signing is required for persistent Firefox installs. See the [full browser companion guide](BROWSER_COMPANION.md).
+In **Preferences → Optional Browser Companion**, choose **Setup guide** for browser-specific steps or **Extension folder** to open the files. Chrome, Brave, and Opera GX use **Load unpacked** for local testing. Firefox uses **Load Temporary Add-on**; it removes the add-on when Firefox closes. Mozilla signing is required for persistent Firefox installs. The latest GitHub release includes separate browser packages. See the [full browser companion guide](BROWSER_COMPANION.md).
 
-The optional [3.0 Test browser companion build](https://github.com/GhostyGang/ghostyflix-rpc/releases/tag/v2.0.16-browser-test.3) is a separate pre-release. Close the stable app before using it; both builds share local settings and Discord access. It is not installed through the normal updater.
+The extension is installed separately from the desktop app and is not installed by the in-app updater. Keep one GhostyFlix app instance open at a time; app instances share the same local settings and Discord activity.
 
 Activity is sent from the approved Jellyfin site to GhostyFlix through a local connection. The extension does not read browser history or use a remote activity service. Browsers require a user confirmation to install extensions; a store listing is needed for a direct install button.
 
@@ -115,7 +115,8 @@ GhostyFlix communicates directly with Jellyfin, the local Discord desktop client
 
 ### No activity appears in Discord
 
-- Open Discord desktop on the same computer and allow activity sharing in Discord's privacy settings.
+- Open Discord desktop on the same computer. GhostyFlix supports the classic client and Phoenix through Discord's local IPC connection.
+- Allow activity sharing in Discord's activity settings. Phoenix is still early access, so restart it and GhostyFlix if its RPC connection drops.
 - Confirm GhostyFlix is connected to the account that is playing media.
 - Check that the media type is enabled and the library is included by your filter.
 - Disconnect and reconnect if the saved Jellyfin session has expired.
